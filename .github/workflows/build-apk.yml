@@ -48,7 +48,16 @@ jobs:
           NO_COLOR: "1"
         run: |
           export PATH="/home/runner/flutter/3.47.9/bin:$PATH"
-          flet build apk --project . --yes --verbose
+          set +e
+          flet build apk --project . --org com.aubutlabontea --yes --verbose
+          CODE=$?
+          set -e
+          if [ "$CODE" -ne 0 ]; then
+            echo "Recherche de pubspec.yaml avec name: ''..."
+            find . -maxdepth 4 -name "pubspec.yaml" -exec grep -n "name: ''" {} + || true
+            find . -maxdepth 4 -name "pubspec.yaml" -exec sed -i "s/^name: ''$/name: rapport_depense/" {} + 2>/dev/null || true
+            flet build apk --project . --org com.aubutlabontea --yes --verbose
+          fi
 
       - name: Téléverser l'APK en artefact
         uses: actions/upload-artifact@v4
