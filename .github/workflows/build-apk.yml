@@ -8,9 +8,6 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Cloner le dépôt
         uses: actions/checkout@v4
@@ -25,10 +22,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Accepter les licences Android
+      - name: Préparer Flutter et accepter les licences Android
         run: |
-          yes | sdkmanager --licenses || true
-          flutter doctor --android-licenses || true
+          set -e
+          flet build apk --project . --yes --verbose || true
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          if [ -d "$HOME/flutter/bin" ]; then
+            export PATH="$HOME/flutter/bin:$PATH"
+          fi
+          yes | flutter doctor --android-licenses || true
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses || true
+          fi
 
       - name: Compiler l'APK Android
         run: flet build apk --project . --yes --verbose
