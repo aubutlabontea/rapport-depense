@@ -52,6 +52,13 @@ IMAGE_FIT_CONTAIN = getattr(getattr(ft, "BoxFit", None), "CONTAIN", None) or get
 )
 
 
+def _border_all(width: float, color: str) -> Any:
+    border_cls = getattr(ft, "Border", None)
+    if border_cls and hasattr(border_cls, "all"):
+        return border_cls.all(width, color)
+    return ft.border.all(width, color)
+
+
 def slugify(name: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip().lower()).strip("_")
     return slug or f"compte_{uuid4().hex[:6]}"
@@ -782,7 +789,7 @@ def main(page: ft.Page) -> None:
                     padding=12,
                     border_radius=12,
                     bgcolor=ft.Colors.WHITE,
-                    border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
+                    border=_border_all(1, ft.Colors.BLUE_GREY_200),
                     content=ft.Row(
                         controls=[
                             ft.Column(
@@ -1024,7 +1031,7 @@ def main(page: ft.Page) -> None:
                         padding=16,
                         border_radius=16,
                         bgcolor=ft.Colors.WHITE,
-                        border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
+                        border=_border_all(1, ft.Colors.BLUE_GREY_200),
                         content=ft.Column(
                             spacing=2,
                             controls=[
