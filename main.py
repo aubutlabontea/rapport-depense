@@ -8,7 +8,7 @@ import zipfile
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 import flet as ft
@@ -18,7 +18,15 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from PIL import Image as PILImage
 
-BASE_DIR = Path(__file__).resolve().parent
+
+def _resolve_base_dir() -> Path:
+    storage_data = os.getenv("FLET_APP_STORAGE_DATA")
+    if storage_data:
+        return Path(storage_data)
+    return Path(__file__).resolve().parent
+
+
+BASE_DIR = _resolve_base_dir()
 DATA_DIR = BASE_DIR / "data"
 ACCOUNTS_DIR = DATA_DIR / "accounts"
 
@@ -35,6 +43,13 @@ CATEGORY_TO_COL = {
     "STAT/AVION/TAXI": 7,  # G
     "AUTRES": 8,           # H
 }
+
+IMAGE_FIT_COVER = getattr(getattr(ft, "BoxFit", None), "COVER", None) or getattr(
+    getattr(ft, "ImageFit", None), "COVER", None
+)
+IMAGE_FIT_CONTAIN = getattr(getattr(ft, "BoxFit", None), "CONTAIN", None) or getattr(
+    getattr(ft, "ImageFit", None), "CONTAIN", None
+)
 
 
 def slugify(name: str) -> str:
@@ -522,8 +537,8 @@ def main(page: ft.Page) -> None:
     active_date_target: Optional[str] = None
 
     def show_snack(msg: str) -> None:
-        page.snack_bar = ft.SnackBar(content=ft.Text(msg))
-        page.snack_bar.open = True
+        snack = ft.SnackBar(content=ft.Text(msg), open=True)
+        page.overlay.append(snack)
         page.update()
 
     def filtered_expenses() -> List[Expense]:
@@ -601,7 +616,7 @@ def main(page: ft.Page) -> None:
         src="",
         width=170,
         height=120,
-        fit=ft.ImageFit.COVER,
+        fit=IMAGE_FIT_COVER,
         border_radius=10,
         visible=False,
     )
@@ -616,7 +631,7 @@ def main(page: ft.Page) -> None:
         src=acct_mgr.active.signature_path or "",
         width=220,
         height=70,
-        fit=ft.ImageFit.CONTAIN,
+        fit=IMAGE_FIT_CONTAIN,
         visible=bool(acct_mgr.active.signature_path),
     )
 
@@ -634,11 +649,12 @@ def main(page: ft.Page) -> None:
 
     account_dropdown.on_change = lambda e: switch_account(e.control.value)
 
-    def on_date_change(_: ft.ControlEvent) -> None:
+    def on_date_change(e: Any) -> None:
         nonlocal filter_start, filter_end, report_date
-        if not date_picker.value or not active_date_target:
+        val = getattr(e.control, "value", None) or date_picker.value
+        if not val or not active_date_target:
             return
-        d = date_picker.value.date()
+        d = val.date() if isinstance(val, datetime) else val
         if active_date_target == "start":
             filter_start = d
             start_date_field.value = d.isoformat()
@@ -677,25 +693,35 @@ def main(page: ft.Page) -> None:
         "archive", parse_expense_date(archive_cutoff_field.value or "")
     )
 
-    def on_photo_picked(e: ft.FilePickerResultEvent) -> None:
+    def _extract_picked_path(e: Any) -> Optional[str]:
+        files = getattr(e, "files", None)
+        if files:
+            first = files[0]
+            return getattr(first, "path", None)
+        return None
+
+    def on_photo_picked(e: Any) -> None:
         nonlocal selected_photo_path
-        if e.files and e.files[0].path:
-            selected_photo_path = e.files[0].path
+        picked = _extract_picked_path(e)
+        if picked:
+            selected_photo_path = picked
             photo_preview.src = selected_photo_path
             photo_preview.visible = True
             photo_label.value = Path(selected_photo_path).name
             page.update()
 
-    def on_sig_picked(e: ft.FilePickerResultEvent) -> None:
+    def on_sig_picked(e: Any) -> None:
         nonlocal selected_sig_path
-        if e.files and e.files[0].path:
-            selected_sig_path = e.files[0].path
+        picked = _extract_picked_path(e)
+        if picked:
+            selected_sig_path = picked
             sig_preview.src = selected_sig_path
             sig_preview.visible = True
             page.update()
 
-    def on_export_picked(e: ft.FilePickerResultEvent) -> None:
-        if not e.path:
+    def on_export_picked(e: Any) -> None:
+        dest = getattr(e, "path", None)
+        if not dest:
             return
         st = ExpenseStorage(acct_mgr.account_dir(acct_mgr.active_slug))
         out = st.export_report(
@@ -705,13 +731,19 @@ def main(page: ft.Page) -> None:
             filter_end,
             report_date,
             as_zip=pending_export_as_zip,
-            dest_file=e.path,
+            dest_file=dest,
         )
         show_snack(f"Rapport généré : {out}")
 
-    photo_picker = ft.FilePicker(on_result=on_photo_picked)
-    sig_picker = ft.FilePicker(on_result=on_sig_picked)
-    export_picker = ft.FilePicker(on_result=on_export_picked)
+    photo_picker = ft.FilePicker()
+    sig_picker = ft.FilePicker()
+    export_picker = ft.FilePicker()
+    if hasattr(photo_picker, "on_result"):
+        photo_picker.on_result = on_photo_picked
+    if hasattr(sig_picker, "on_result"):
+        sig_picker.on_result = on_sig_picked
+    if hasattr(export_picker, "on_result"):
+        export_picker.on_result = on_export_picked
     page.overlay.extend([photo_picker, sig_picker, export_picker])
 
     def trigger_export(as_zip: bool) -> None:
@@ -720,10 +752,23 @@ def main(page: ft.Page) -> None:
         tag_s = filter_start.isoformat() if filter_start else "debut"
         tag_e = filter_end.isoformat() if filter_end else "fin"
         ext = "zip" if as_zip else "xlsx"
-        export_picker.save_file(
-            file_name=f"rapport_{acct_mgr.active.slug}_{tag_s}_au_{tag_e}.{ext}",
-            allowed_extensions=[ext],
+        file_name = f"rapport_{acct_mgr.active.slug}_{tag_s}_au_{tag_e}.{ext}"
+        if hasattr(export_picker, "save_file"):
+            try:
+                export_picker.save_file(file_name=file_name, allowed_extensions=[ext])
+                return
+            except TypeError:
+                pass
+        st = ExpenseStorage(acct_mgr.account_dir(acct_mgr.active_slug))
+        out = st.export_report(
+            filtered_expenses(),
+            acct_mgr.active,
+            filter_start,
+            filter_end,
+            report_date,
+            as_zip=as_zip,
         )
+        show_snack(f"Rapport exporté : {out}")
 
     def refresh_home() -> None:
         subset = filtered_expenses()
@@ -795,9 +840,9 @@ def main(page: ft.Page) -> None:
                 ft.TextButton("Annuler", on_click=close),
                 ft.ElevatedButton("Créer", on_click=create),
             ],
+            open=True,
         )
-        page.dialog = dlg
-        dlg.open = True
+        page.overlay.append(dlg)
         page.update()
 
     def open_profile_view(_: ft.ControlEvent) -> None:
@@ -837,9 +882,7 @@ def main(page: ft.Page) -> None:
                     ft.ElevatedButton(
                         "Importer une signature (PNG/JPG)",
                         icon=ft.Icons.DRAW,
-                        on_click=lambda _: sig_picker.pick_files(
-                            allow_multiple=False, file_type=ft.FilePickerFileType.IMAGE
-                        ),
+                        on_click=lambda _: sig_picker.pick_files(allow_multiple=False),
                     ),
                     sig_preview,
                     ft.ElevatedButton(
@@ -926,8 +969,7 @@ def main(page: ft.Page) -> None:
                                         icon=ft.Icons.CAMERA_ALT,
                                         expand=True,
                                         on_click=lambda _: photo_picker.pick_files(
-                                            allow_multiple=False,
-                                            file_type=ft.FilePickerFileType.IMAGE,
+                                            allow_multiple=False
                                         ),
                                     ),
                                     ft.OutlinedButton(
@@ -935,8 +977,7 @@ def main(page: ft.Page) -> None:
                                         icon=ft.Icons.PHOTO_LIBRARY,
                                         expand=True,
                                         on_click=lambda _: photo_picker.pick_files(
-                                            allow_multiple=False,
-                                            file_type=ft.FilePickerFileType.IMAGE,
+                                            allow_multiple=False
                                         ),
                                     ),
                                 ]
