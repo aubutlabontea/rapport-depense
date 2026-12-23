@@ -25,8 +25,6 @@ jobs:
       - name: Préparer Flutter, PATH et licences Android
         run: |
           set -e
-          flet build apk --project . --yes --verbose || true
-
           FLUTTER_BIN="/home/runner/flutter/3.47.9/bin"
           if [ -d "$FLUTTER_BIN" ]; then
             echo "$FLUTTER_BIN" >> "$GITHUB_PATH"
@@ -40,9 +38,14 @@ jobs:
             printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
           fi
 
-          yes | flutter doctor --android-licenses || true
+          if command -v flutter >/dev/null 2>&1; then
+            yes | flutter doctor --android-licenses || true
+          fi
 
       - name: Compiler l'APK Android
+        env:
+          CI: "true"
+          NO_COLOR: "1"
         run: |
           export PATH="/home/runner/flutter/3.47.9/bin:$PATH"
           flet build apk --project . --yes --verbose
