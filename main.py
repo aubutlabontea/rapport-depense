@@ -562,8 +562,8 @@ def main(page: ft.Page) -> None:
         ],
     )
     total_text = ft.Text("0,00 $", size=30, weight=ft.FontWeight.BOLD)
-    count_text = ft.Text("0 facture", size=12, color=ft.Colors.SLATE_600)
-    period_text = ft.Text("Période : toutes", size=12, color=ft.Colors.SLATE_500)
+    count_text = ft.Text("0 facture", size=12, color=ft.Colors.BLUE_GREY_600)
+    period_text = ft.Text("Période : toutes", size=12, color=ft.Colors.BLUE_GREY_500)
     expenses_list = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
 
     start_date_field = ft.TextField(
@@ -620,7 +620,7 @@ def main(page: ft.Page) -> None:
         border_radius=10,
         visible=False,
     )
-    photo_label = ft.Text("Aucune photo", size=12, color=ft.Colors.SLATE_500)
+    photo_label = ft.Text("Aucune photo", size=12, color=ft.Colors.BLUE_GREY_500)
 
     submitted_by_field = ft.TextField(
         label="Soumis par (nom complet)",
@@ -782,7 +782,7 @@ def main(page: ft.Page) -> None:
                     padding=12,
                     border_radius=12,
                     bgcolor=ft.Colors.WHITE,
-                    border=ft.border.all(1, ft.Colors.SLATE_200),
+                    border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
                     content=ft.Row(
                         controls=[
                             ft.Column(
@@ -796,7 +796,7 @@ def main(page: ft.Page) -> None:
                                     ft.Text(
                                         item.description or item.date,
                                         size=12,
-                                        color=ft.Colors.SLATE_600,
+                                        color=ft.Colors.BLUE_GREY_600,
                                     ),
                                 ],
                             ),
@@ -1003,7 +1003,7 @@ def main(page: ft.Page) -> None:
             ft.View(
                 route="/",
                 padding=16,
-                bgcolor=ft.Colors.SLATE_50,
+                bgcolor=ft.Colors.BLUE_GREY_50,
                 controls=[
                     ft.Row(
                         controls=[
@@ -1024,7 +1024,7 @@ def main(page: ft.Page) -> None:
                         padding=16,
                         border_radius=16,
                         bgcolor=ft.Colors.WHITE,
-                        border=ft.border.all(1, ft.Colors.SLATE_200),
+                        border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
                         content=ft.Column(
                             spacing=2,
                             controls=[
