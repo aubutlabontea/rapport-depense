@@ -1,4 +1,0 @@
-flet==1.1.4
-flet-camera==1.1.4
-openpyxl>=3.1.0
-pillow>=10.0.0
