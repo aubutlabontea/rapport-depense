@@ -8,6 +8,11 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      CI: "true"
+      NO_COLOR: "1"
     steps:
       - name: Cloner le dépôt
         uses: actions/checkout@v4
@@ -22,7 +27,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Préparer Flutter, PATH et licences Android
+      - name: Préparer Flutter, JDK et licences Android
         run: |
           set -e
           FLUTTER_BIN="/home/runner/flutter/3.47.9/bin"
@@ -31,24 +36,48 @@ jobs:
             export PATH="$FLUTTER_BIN:$PATH"
           fi
 
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-          if [ -d "$SDK_ROOT" ]; then
-            mkdir -p "$SDK_ROOT/licenses"
-            printf "\n8933bad161af4178b1185d1a37fbf31ea5269f56\n" > "$SDK_ROOT/licenses/android-sdk-license"
-            printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
-          fi
+          SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          mkdir -p "$SDK_ROOT/licenses"
 
-          if command -v flutter >/dev/null 2>&1; then
-            yes | flutter doctor --android-licenses || true
-          fi
+          # Accepte toutes les licences disponibles via sdkmanager si présent
+          for sdkmanager_bin in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager 2>/dev/null || true)"
+          do
+            if [ -n "$sdkmanager_bin" ] && [ -x "$sdkmanager_bin" ]; then
+              yes | "$sdkmanager_bin" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            fi
+          done
 
       - name: Compiler l'APK Android
-        env:
-          CI: "true"
-          NO_COLOR: "1"
         run: |
-          export PATH="/home/runner/flutter/3.47.9/bin:$PATH"
-          flet build apk --help || true
+          set -e
+          FLUTTER_BIN="/home/runner/flutter/3.47.9/bin"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+
+          # Premier passage pour s'assurer que Flutter/SDK sont téléchargés
+          flet build apk . --org com.aubutlabontea --project rapport_depense --yes --verbose || true
+
+          if [ -d "$FLUTTER_BIN" ]; then
+            export PATH="$FLUTTER_BIN:$PATH"
+          fi
+
+          # Accepte les licences sur le SDK fraîchement vérifié par Flutter
+          if command -v flutter >/dev/null 2>&1; then
+            yes | flutter doctor --android-licenses >/dev/null 2>&1 || true
+          fi
+          for sdkmanager_bin in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager 2>/dev/null || true)"
+          do
+            if [ -n "$sdkmanager_bin" ] && [ -x "$sdkmanager_bin" ]; then
+              yes | "$sdkmanager_bin" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            fi
+          done
+
+          # Compilation finale
           flet build apk . --org com.aubutlabontea --project rapport_depense --yes --verbose
 
       - name: Téléverser l'APK en artefact
