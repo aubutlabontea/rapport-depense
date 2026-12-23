@@ -1,19 +1,14 @@
 [project]
-name = "rapport-depenses"
-version = "1.0.0"
-description = "Application de rapport de dépenses multi-comptes avec export Excel et ZIP"
+name = "rapport_depense"
+version = "0.1.0"
+description = "Application de compte de dépenses"
 requires-python = ">=3.10"
 dependencies = [
-  "flet>=0.24.0",
-  "openpyxl>=3.1.0",
-  "pillow>=10.0.0",
+    "flet>=0.24.0",
+    "openpyxl>=3.1.0",
+    "pillow>=10.0.0",
 ]
 
 [tool.flet]
-org = "com.exemple.rapportdepenses"
+org = "com.aubutlabontea"
 product = "Rapport de dépenses"
-permissions = [
-  "camera",
-  "storage",
-  "read_media_images",
-]
