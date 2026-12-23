@@ -22,21 +22,30 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Préparer Flutter et accepter les licences Android
+      - name: Préparer Flutter, PATH et licences Android
         run: |
           set -e
           flet build apk --project . --yes --verbose || true
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-          if [ -d "$HOME/flutter/bin" ]; then
-            export PATH="$HOME/flutter/bin:$PATH"
-          fi
-          yes | flutter doctor --android-licenses || true
-          if command -v sdkmanager >/dev/null 2>&1; then
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses || true
+
+          FLUTTER_BIN="/home/runner/flutter/3.47.9/bin"
+          if [ -d "$FLUTTER_BIN" ]; then
+            echo "$FLUTTER_BIN" >> "$GITHUB_PATH"
+            export PATH="$FLUTTER_BIN:$PATH"
           fi
 
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          if [ -d "$SDK_ROOT" ]; then
+            mkdir -p "$SDK_ROOT/licenses"
+            printf "\n8933bad161af4178b1185d1a37fbf31ea5269f56\n" > "$SDK_ROOT/licenses/android-sdk-license"
+            printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+          fi
+
+          yes | flutter doctor --android-licenses || true
+
       - name: Compiler l'APK Android
-        run: flet build apk --project . --yes --verbose
+        run: |
+          export PATH="/home/runner/flutter/3.47.9/bin:$PATH"
+          flet build apk --project . --yes --verbose
 
       - name: Téléverser l'APK en artefact
         uses: actions/upload-artifact@v4
