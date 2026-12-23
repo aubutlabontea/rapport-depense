@@ -1,2 +1,2 @@
-# rapport-depense
-Une application mobile pour aider à faire son compte de dépense facilement. Android et Apple
+# Rapport de dépenses
+Application Flet pour gérer les notes de frais par compte, exporter le formulaire Excel et générer un ZIP avec photos.
