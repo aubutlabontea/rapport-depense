@@ -67,20 +67,17 @@ def _elevated_button(
     height: Optional[float] = None,
     expand: bool = False,
 ) -> Any:
-    cls = getattr(ft, "ElevatedButton", None)
-    if cls is not None:
-        kwargs: Dict[str, Any] = {"text": text, "on_click": on_click, "expand": expand}
-        if icon is not None:
-            kwargs["icon"] = icon
-        if height is not None:
-            kwargs["height"] = height
-        return cls(**kwargs)
-    kwargs = {"content": ft.Text(text), "on_click": on_click, "expand": expand}
+    kwargs: Dict[str, Any] = {
+        "content": ft.Text(text),
+        "on_click": on_click,
+        "expand": expand,
+    }
     if icon is not None:
         kwargs["icon"] = icon
     if height is not None:
         kwargs["height"] = height
-    return ft.Button(**kwargs)
+    cls = getattr(ft, "ElevatedButton", None) or ft.Button
+    return cls(**kwargs)
 
 
 def _outlined_button(
@@ -89,23 +86,20 @@ def _outlined_button(
     icon: Any = None,
     expand: bool = False,
 ) -> Any:
-    cls = getattr(ft, "OutlinedButton", None)
-    if cls is not None:
-        kwargs: Dict[str, Any] = {"text": text, "on_click": on_click, "expand": expand}
-        if icon is not None:
-            kwargs["icon"] = icon
-        return cls(**kwargs)
-    kwargs = {"content": ft.Text(text), "on_click": on_click, "expand": expand}
+    kwargs: Dict[str, Any] = {
+        "content": ft.Text(text),
+        "on_click": on_click,
+        "expand": expand,
+    }
     if icon is not None:
         kwargs["icon"] = icon
-    return ft.Button(**kwargs)
+    cls = getattr(ft, "OutlinedButton", None) or ft.Button
+    return cls(**kwargs)
 
 
 def _text_button(text: str, on_click: Any = None) -> Any:
-    cls = getattr(ft, "TextButton", None)
-    if cls is not None:
-        return cls(text=text, on_click=on_click)
-    return ft.Button(content=ft.Text(text), on_click=on_click)
+    cls = getattr(ft, "TextButton", None) or ft.Button
+    return cls(content=ft.Text(text), on_click=on_click)
 
 
 def slugify(name: str) -> str:
