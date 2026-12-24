@@ -17,6 +17,7 @@ from uuid import uuid4
 
 import flet as ft
 import flet_camera as fc
+import flet_notifications as ftn
 from openpyxl import Workbook, load_workbook
 from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Alignment, Border, Font, Side
@@ -700,6 +701,39 @@ def main(page: ft.Page) -> None:
         def show_snack(msg: str) -> None:
             page.show_dialog(ft.SnackBar(content=ft.Text(msg)))
 
+        async def setup_receipt_reminders() -> None:
+            if page.platform not in (
+                ft.PagePlatform.ANDROID,
+                ft.PagePlatform.IOS,
+            ):
+                return
+
+            try:
+                notifications = ftn.Notifications()
+                if not await notifications.request_permissions():
+                    return
+
+                await notifications.cancel_all_pending()
+                now = datetime.now()
+                for notification_id, hour in ((1001, 9), (1002, 18)):
+                    await notifications.schedule(
+                        notification_id,
+                        when=now.replace(
+                            hour=hour,
+                            minute=0,
+                            second=0,
+                            microsecond=0,
+                        ),
+                        title="Pense à tes factures",
+                        body="Ajoute les factures de tes dépenses dans l'application.",
+                        payload="/",
+                        match_components=ftn.DateTimeComponents.TIME,
+                    )
+            except Exception as ex:
+                show_snack(f"Rappels indisponibles : {ex}")
+
+        page.run_task(setup_receipt_reminders)
+
         def filtered_expenses() -> List[Expense]:
             out: List[Expense] = []
             for item in expenses:
@@ -914,15 +948,16 @@ def main(page: ft.Page) -> None:
             camera = fc.Camera(expand=True)
 
             async def capture(_: Any) -> None:
-                capture_button.disabled = True
+                capture_button.on_tap = None
                 page.update()
                 try:
                     data = await camera.take_picture()
                     tmp = DATA_DIR / f"tmp_{uuid4().hex}.jpg"
                     tmp.write_bytes(data)
                 except Exception as ex:
-                    capture_button.disabled = False
+                    capture_button.on_tap = capture
                     show_snack(f"Photo impossible : {ex}")
+                    page.update()
                     return
                 selected_photos.append(str(tmp))
                 show_photos()
@@ -933,10 +968,27 @@ def main(page: ft.Page) -> None:
                     page.views.pop()
                     page.update()
 
-            capture_button = _elevated_button(
-                "Prendre la photo", icon=ft.Icons.CAMERA_ALT, height=56, on_click=capture
+            capture_button = ft.GestureDetector(
+                content=ft.Container(
+                    width=82,
+                    height=82,
+                    bgcolor=ft.Colors.WHITE,
+                    border=_border_all(4, ft.Colors.WHITE),
+                    border_radius=41,
+                    alignment=ft.Alignment.CENTER,
+                    shadow=ft.BoxShadow(
+                        blur_radius=8,
+                        color=ft.Colors.with_opacity(0.35, ft.Colors.BLACK),
+                    ),
+                    content=ft.Container(
+                        width=60,
+                        height=60,
+                        bgcolor=ft.Colors.WHITE,
+                        border=_border_all(2, ft.Colors.BLUE_GREY_300),
+                        border_radius=30,
+                    ),
+                ),
             )
-            capture_button.disabled = True
             page.views.append(
                 ft.View(
                     route="/camera",
@@ -944,7 +996,21 @@ def main(page: ft.Page) -> None:
                         title=ft.Text("Caméra"),
                         leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=close_camera),
                     ),
-                    controls=[camera, capture_button],
+                    controls=[
+                        ft.Stack(
+                            expand=True,
+                            controls=[
+                                camera,
+                                ft.Container(
+                                    left=0,
+                                    right=0,
+                                    bottom=32,
+                                    alignment=ft.Alignment.CENTER,
+                                    content=capture_button,
+                                ),
+                            ],
+                        )
+                    ],
                 )
             )
             page.update()
@@ -960,7 +1026,7 @@ def main(page: ft.Page) -> None:
                     enable_audio=False,
                     image_format_group=fc.ImageFormatGroup.JPEG,
                 )
-                capture_button.disabled = False
+                capture_button.on_tap = capture
                 page.update()
             except Exception as ex:
                 close_camera()

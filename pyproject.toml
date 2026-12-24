@@ -1,11 +1,12 @@
 [project]
 name = "rapport_depense"
-version = "0.1.0"
+version = "0.1.1"
 description = "Application de compte de dépenses"
 requires-python = ">=3.10"
 dependencies = [
     "flet==1.1.4",
     "flet-camera==1.1.4",
+    "flet-notifications==1.1.4",
     "openpyxl>=3.1.0",
     "pillow>=10.0.0",
 ]
